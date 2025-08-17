@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Subasta de Precios por Ruta — MBX Logistics</title>
+<style>
+  :root{
+    --bg:#0f1115;--panel:#151922;--muted:#1b2030;--accent:#7c5cff;--ok:#22C55E;--warn:#F59E0B;--danger:#EF4444;--text:#E5E7EB;--sub:#94A3B8;--line:#272b36;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+  header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0}
+  .chip{border:1px solid var(--line);background:var(--panel);padding:6px 10px;border-radius:999px;color:var(--sub)}
+  .wrap{max-width:1200px;margin:0 auto;padding:18px}
+  .grid{display:grid;gap:14px}
+  @media(min-width:900px){.grid{grid-template-columns:1.2fr 1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h2{margin:0 0 12px 0;font-size:15px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:720px){.row{grid-template-columns:1fr}}
+  label{font-size:12px;color:var(--sub);display:block;margin:0 0 6px}
+  input,select,button,details{width:100%}
+  input,select{background:#0d1017;border:1px solid var(--line);color:var(--text);padding:10px;border-radius:10px}
+  input[type="number"]{appearance:textfield}
+  .btn{cursor:pointer;border:1px solid var(--line);background:linear-gradient(180deg,#201a3a,#171822);color:#fff;padding:10px 12px;border-radius:10px;font-weight:600}
+  .btn.secondary{background:#11141c}
+  .btn.ghost{background:transparent}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .stat{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:12px}
+  .stat big{font-size:20px;font-weight:700}
+  .pill{padding:4px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--sub);display:inline-block}
+  table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  th,td{padding:10px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  tfoot td{font-weight:700}
+  .note{color:var(--sub);font-size:12px}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .danger{color:var(--danger)}
+  .inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .badge{border:1px solid var(--line);background:#121625;color:var(--sub);padding:4px 8px;border-radius:999px;font-size:12px}
+  .divider{height:1px;background:var(--line);margin:10px 0}
+  details{background:#0d1017;border:1px solid var(--line);border-radius:10px;padding:10px}
+  summary{cursor:pointer;color:var(--sub);margin:-10px;padding:10px}
+  .right{display:flex;justify-content:flex-end;gap:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Subasta de Precios por Ruta</h1>
+  <span class="chip" id="chipCupos">Cupos: —</span>
+  <span class="chip" id="chipPrecio">Precio actual: —</span>
+  <span class="chip" id="chipEstado">Estado: Programando</span>
+</header>
+
+<div class="wrap grid">
+  <!-- CONFIGURACIÓN DE RUTA -->
+  <section class="card">
+    <h2>1) Configuración de ruta</h2>
+    <div class="row">
+      <div>
+        <label>Ámbito</label>
+        <select id="ambito">
+          <option value="externa">Externa (fuera del país)</option>
+          <option value="interna">Interna (dentro del país)</option>
+        </select>
+      </div>
+      <div>
+        <label>Punto cardinal</label>
+        <select id="punto">
+          <option value="norte">Norte</option>
+          <option value="sur">Sur</option>
+          <option value="este">Este</option>
+          <option value="oeste">Oeste</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Código de ruta</label>
+        <input id="codigo" placeholder="p.ej. SUR-1-2025W2" />
+      </div>
+      <div>
+        <label>Tipo de camión</label>
+        <input id="camion" placeholder="p.ej. 3.5T caja cerrada" />
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Ayudantes (#)</label>
+        <input id="ayudantes" type="number" min="0" value="0" />
+      </div>
+      <div>
+        <label>Hora límite de recolección</label>
+        <input id="horaLimite" type="time" value="17:00" />
+      </div>
+    </div>
+    <p class="note">Recolección: L–V hasta <span id="horaL">17:00</span>. Salida estándar: Sábado 05:00. Cierre: Domingo o al agotar cupos.</p>
+  </section>
+
+  <!-- COSTOS -->
+  <section class="card">
+    <h2>2) Costos de ruta</h2>
+
+    <details id="desgloseBox">
+      <summary>Usar desglose de gastos (combustible, peajes, viáticos, otros)</summary>
+      <div class="row">
+        <div><label>Combustible</label><input id="cComb" type="number" min="0" step="1" value="0"></div>
+        <div><label>Peajes</label><input id="cPeajes" type="number" min="0" step="1" value="0"></div>
+      </div>
+      <div class="row">
+        <div><label>Comidas / Alojamiento</label><input id="cVia" type="number" min="0" step="1" value="0"></div>
+        <div><label>Otros</label><input id="cOtros" type="number" min="0" step="1" value="0"></div>
+      </div>
+      <div class="right"><button class="btn secondary" id="btnSumar">Sumar a gasto total</button></div>
+      <div class="divider"></div>
+    </details>
+
+    <div class="row">
+      <div>
+        <label>Gasto total de ruta (RD$)</label>
+        <input id="gastoTotal" type="number" min="0" step="1" placeholder="p.ej. 25040" />
+      </div>
+      <div>
+        <label>Margen opcional sobre costo (%)</label>
+        <input id="margen" type="number" min="0" step="0.1" value="0" />
+      </div>
+    </div>
+    <p class="note">Si defines margen, el sistema reparte <em>costo + margen</em> entre los participantes.</p>
+  </section>
+
+  <!-- CUPOS Y SUBASTA -->
+  <section class="card">
+    <h2>3) Cupos y subasta</h2>
+    <div class="row">
+      <div>
+        <label>Mínimo de salida</label>
+        <input id="minPedidos" type="number" min="1" value="10" />
+      </div>
+      <div>
+        <label>Máximo de cupos</label>
+        <input id="maxPedidos" type="number" min="1" value="20" />
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Participantes actuales</label>
+        <input id="participantes" type="number" min="1" value="5" />
+      </div>
+      <div class="inline" style="margin-top:26px">
+        <button class="btn" id="btnMenos">–1</button>
+        <button class="btn" id="btnMas">+1</button>
+        <button class="btn ghost" id="btnSimularLLeno">Llenar (→ máx)</button>
+      </div>
+    </div>
+
+    <div class="stat" style="margin-top:10px">
+      <div>
+        <div class="note">Precio unitario actual</div>
+        <big id="precioActual">—</big>
+      </div>
+      <div class="inline" style="justify-content:flex-end">
+        <span class="badge" id="restantes">Cupos restantes: —</span>
+        <span class="badge" id="estadoCierre">Abierta</span>
+      </div>
+    </div>
+
+    <div style="margin-top:12px" class="right">
+      <button class="btn secondary" id="btnTabla">Ver tabla min→máx</button>
+      <button class="btn" id="btnCalcular">Recalcular</button>
+    </div>
+
+    <div id="tablaWrap" style="margin-top:10px;display:none">
+      <table id="tabla">
+        <thead><tr><th># Participantes</th><th>RD$ por participante</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note">La tabla reparte <em>(Gasto total + margen)</em> entre N participantes.</p>
+    </div>
+  </section>
+
+  <!-- CALCULADORA POR CLIENTE -->
+  <section class="card">
+    <h2>4) Calculadora por cliente (multi-artículos + puerta a puerta)</h2>
+
+    <div class="row">
+      <div>
+        <label>Precio base de apertura del cliente (RD$)</label>
+        <input id="baseApertura" type="number" min="0" step="1" placeholder="p.ej. 1500" />
+      </div>
+      <div class="inline" style="margin-top:26px">
+        <button class="btn secondary" id="btnTomarActual">Usar precio actual</button>
+        <span class="note">Esto congela el base de apertura del cliente.</span>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Cantidad de artículos del cliente</label>
+        <input id="itemsCliente" type="number" min="1" value="1" />
+      </div>
+      <div>
+        <label>Costo “puerta a puerta” (opcional)</label>
+        <input id="ppCosto" type="number" min="0" step="1" value="500" />
+      </div>
+    </div>
+
+    <div class="inline" style="margin:10px 0">
+      <input id="ppCheck" type="checkbox" />
+      <label for="ppCheck">Agregar servicio puerta a puerta</label>
+    </div>
+
+    <div class="right"><button class="btn" id="btnCliente">Calcular cliente</button></div>
+
+    <div id="clienteOut" style="margin-top:12px;display:none">
+      <table>
+        <tbody id="clienteRows"></tbody>
+        <tfoot>
+          <tr><td>Total artículos</td><td id="clienteTotalArt">—</td></tr>
+          <tr><td>Puerta a puerta</td><td id="clientePP">—</td></tr>
+          <tr><td>Total a pagar</td><td id="clienteTotal">—</td></tr>
+        </tfoot>
+      </table>
+      <p class="note">
+        Reglas: 1.º artículo = <em>base de apertura</em> (variable por subasta). 2.º artículo = <strong>55%</strong> del base de apertura (-45%). 3.º y siguientes = <strong>30%</strong> del base de apertura. 
+        Estos importes son <strong>inmutables</strong> para el cliente una vez fijado su base de apertura, aunque la subasta baje después.
+      </p>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Utilidades
+  const $ = s => document.querySelector(s);
+  const peso = n => isFinite(n) ? new Intl.NumberFormat('es-DO',{style:'currency',currency:'DOP',maximumFractionDigits:0}).format(n) : '—';
+  const toNum = el => Number((el.value || '0').toString().replace(/,/g,''));
+
+  // Nodos
+  const ambito = $('#ambito'), punto = $('#punto'), codigo = $('#codigo'), camion = $('#camion');
+  const ayudantes = $('#ayudantes'), horaLimite = $('#horaLimite'), horaL = $('#horaL');
+  const cComb = $('#cComb'), cPeajes = $('#cPeajes'), cVia = $('#cVia'), cOtros = $('#cOtros'), btnSumar = $('#btnSumar');
+  const gastoTotal = $('#gastoTotal'), margen = $('#margen');
+  const minPedidos = $('#minPedidos'), maxPedidos = $('#maxPedidos'), participantes = $('#participantes');
+  const btnMenos = $('#btnMenos'), btnMas = $('#btnMas'), btnSimularLLeno = $('#btnSimularLLeno');
+  const btnCalcular = $('#btnCalcular'), btnTabla = $('#btnTabla'), tablaWrap = $('#tablaWrap'), tbody = $('#tabla tbody');
+  const chipCupos = $('#chipCupos'), chipPrecio = $('#chipPrecio'), chipEstado = $('#chipEstado');
+  const restantes = $('#restantes'), estadoCierre = $('#estadoCierre'), precioActual = $('#precioActual');
+
+  const baseApertura = $('#baseApertura'), itemsCliente = $('#itemsCliente');
+  const ppCheck = $('#ppCheck'), ppCosto = $('#ppCosto'), btnCliente = $('#btnCliente');
+  const btnTomarActual = $('#btnTomarActual'), clienteOut = $('#clienteOut'), clienteRows = $('#clienteRows');
+  const desgloseBox = $('#desgloseBox');
+
+  horaLimite.addEventListener('input',()=> horaL.textContent = horaLimite.value || '17:00');
+
+  btnSumar.addEventListener('click', ()=>{
+    const suma = toNum(cComb)+toNum(cPeajes)+toNum(cVia)+toNum(cOtros);
+    gastoTotal.value = (toNum(gastoTotal) + suma).toFixed(0);
+    cComb.value = cPeajes.value = cVia.value = cOtros.value = 0;
+    calc();
+  });
+
+  btnMenos.addEventListener('click', ()=>{ participantes.value = Math.max(1, toNum(participantes)-1); calc(); });
+  btnMas.addEventListener('click', ()=>{ participantes.value = Math.min(toNum(maxPedidos), toNum(participantes)+1); calc(); });
+  btnSimularLLeno.addEventListener('click', ()=>{ participantes.value = toNum(maxPedidos); calc(); });
+
+  [gastoTotal, margen, minPedidos, maxPedidos, participantes].forEach(el=>{
+    el.addEventListener('input', calc);
+  });
+
+  btnCalcular.addEventListener('click', calc);
+
+  btnTabla.addEventListener('click', ()=>{
+    tablaWrap.style.display = (tablaWrap.style.display==='none'||!tablaWrap.style.display)?'block':'none';
+    if (tablaWrap.style.display==='block') renderTabla();
+  });
+
+  btnTomarActual.addEventListener('click', ()=>{
+    const p = precioUnitarioActual();
+    if (isFinite(p) && p>0){ baseApertura.value = Math.round(p); flash(btnTomarActual); }
+    else alert('Define gasto total y participantes para fijar el precio de apertura.');
+  });
+
+  btnCliente.addEventListener('click', calcCliente);
+
+  function flash(btn){
+    btn.style.outline='2px solid var(--accent)';
+    setTimeout(()=>btn.style.outline='none', 300);
+  }
+
+  function metaRecuperacion(){
+    const g = toNum(gastoTotal);
+    const m = toNum(margen)/100;
+    return g * (1 + m);
+  }
+
+  function precioPorParticipante(n){
+    const meta = metaRecuperacion();
+    if (!isFinite(meta) || meta<=0 || !isFinite(n) || n<=0) return NaN;
+    return Math.ceil(meta / n); // redondeo hacia arriba para cubrir costo
+  }
+
+  function precioUnitarioActual(){
+    return precioPorParticipante(toNum(participantes));
+  }
+
+  function calc(){
+    const min = toNum(minPedidos);
+    const max = toNum(maxPedidos);
+    let part = toNum(participantes);
+
+    if (max < Math.max(1,min)){ maxPedidos.value = min; }
+    if (part < 1) part = 1;
+    if (part > toNum(maxPedidos)) { participantes.value = max; part = max; }
+
+    const p = precioUnitarioActual();
+    precioActual.textContent = isFinite(p)? peso(p) : '—';
+    chipPrecio.textContent = `Precio actual: ${isFinite(p)?peso(p):'—'}`;
+
+    const cupRest = Math.max(0, toNum(maxPedidos) - part);
+    restantes.textContent = `Cupos restantes: ${cupRest}`;
+    chipCupos.textContent = `Cupos: ${part}/${toNum(maxPedidos)}`;
+
+    const estado = (part >= min) ? 'Listo para salir' : `Pendiente mínimo (${min})`;
+    estadoCierre.textContent = (part >= toNum(maxPedidos)) ? 'Cerrada' : 'Abierta';
+    estadoCierre.className = (part >= toNum(maxPedidos)) ? 'badge danger' : 'badge';
+    chipEstado.textContent = estado;
+
+    if (tablaWrap.style.display==='block') renderTabla();
+  }
+
+  function renderTabla(){
+    const min = toNum(minPedidos);
+    const max = toNum(maxPedidos);
+    const meta = metaRecuperacion();
+    tbody.innerHTML = '';
+    if (!isFinite(meta) || meta<=0){ tbody.innerHTML = `<tr><td colspan="2" style="text-align:center;color:var(--sub)">Define gasto total.</td></tr>`; return; }
+    for (let n = min; n <= max; n++){
+      const pr = precioPorParticipante(n);
+      const tr = document.createElement('tr');
+      const tdN = document.createElement('td'); tdN.textContent = n;
+      const tdP = document.createElement('td'); tdP.textContent = peso(pr);
+      if (n === toNum(participantes)) { tdN.style.fontWeight = tdP.style.fontWeight = '700'; }
+      tr.appendChild(tdN); tr.appendChild(tdP);
+      tbody.appendChild(tr);
+    }
+  }
+
+  function calcCliente(){
+    const base = toNum(baseApertura);
+    const k = Math.max(1, toNum(itemsCliente));
+    const addPP = ppCheck.checked ? toNum(ppCosto) : 0;
+
+    if (!isFinite(base) || base<=0){ alert('Define el “precio base de apertura” del cliente.'); return; }
+
+    // Reglas: 1º = base; 2º = 55% base; 3º+ = 30% base (inmutables).
+    const precio2 = Math.round(base * 0.55);
+    const precio3p = Math.round(base * 0.30);
+
+    const rows = [];
+    let totalArt = 0;
+
+    for (let i=1;i<=k;i++){
+      let v = 0;
+      if (i===1) v = base;
+      else if (i===2) v = precio2;
+      else v = precio3p;
+      totalArt += v;
+      rows.push([`Artículo ${i}`, v]);
+    }
+
+    clienteRows.innerHTML = rows.map(r=>`<tr><td>${r[0]}</td><td style="text-align:right">${peso(r[1])}</td></tr>`).join('');
+    $('#clienteTotalArt').textContent = peso(totalArt);
+    $('#clientePP').textContent = addPP>0 ? peso(addPP) : '—';
+    $('#clienteTotal').textContent = peso(totalArt + addPP);
+    clienteOut.style.display = 'block';
+  }
+
+  // Inicial
+  gastoTotal.value = 25040; // ejemplo de tu canalización
+  participantes.value = 5;
+  calc();
+</script>
+</body>
+</html>
